@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Điểm Thi - Trường THPT Hồng Ngự 3</title>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/alpinejs/3.13.5/cdn.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+    <style>
+        * { box-sizing: border-box; color: #000000; }
+        body {
+            font-family: Arial, Tahoma, sans-serif;
+            background-color: #ffffff;
+            color: #000000;
+            font-size: 14px;
+            margin: 0;
+            padding: 0;
+            line-height: 1.5;
+        }
+        [x-cloak] { display: none !important; }
+
+        .wrapper {
+            max-width: 960px;
+            margin: 20px auto;
+            background: #ffffff;
+            border: 1px solid #000000;
+            padding: 20px 25px;
+        }
+
+        .school-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #000000;
+            padding-bottom: 12px;
+            margin-bottom: 20px;
+            gap: 12px;
+        }
+        .header-left .dept-name {
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .header-left .school-name {
+            font-size: 18px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-top: 2px;
+        }
+        .header-left .sys-title {
+            font-size: 13px;
+            margin-top: 4px;
+        }
+        .header-right {
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .header-right img {
+            width: 72px;
+            height: 72px;
+            object-fit: contain;
+            display: block;
+        }
+        .logo-placeholder {
+            width: 72px;
+            height: 72px;
+            border: 1px dashed #000000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 4px;
+            background-color: #fafafa;
+        }
+
+        .section-box {
+            border: 1px solid #000000;
+            padding: 15px;
+            margin-bottom: 18px;
+            background-color: #ffffff;
+        }
+        .section-title {
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin: 0 0 12px 0;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #000000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .btn {
+            background-color: #ffffff;
+            color: #000000;
+            border: 1px solid #000000;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn:hover { background-color: #e5e5e5; }
+        .btn-sm {
+            padding: 4px 10px;
+            font-size: 12px;
+        }
+
+        .input-text, .select-box {
+            padding: 6px 8px;
+            border: 1px solid #000000;
+            font-size: 13px;
+            background-color: #ffffff;
+            color: #000000;
+        }
+        .input-text { width: 100%; }
+
+        .info-table, .file-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            background: #ffffff;
+            font-size: 13px;
+        }
+        .info-table td, .file-table th, .file-table td {
+            border: 1px solid #000000;
+            padding: 7px 10px;
+        }
+        .info-table td.label-col {
+            width: 38%;
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+        .file-table th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .delete-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #000000;
+            align-items: center;
+        }
+
+        .notice-bar {
+            padding: 8px 12px;
+            margin-bottom: 15px;
+            border: 1px solid #000000;
+            background-color: #f2f2f2;
+            color: #000000;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .note-box {
+            margin-top: 8px;
+            padding: 8px 10px;
+            border: 1px dashed #000000;
+            background-color: #fafafa;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body x-data="teacherAdminApp()">
+
+    <div class="wrapper">
+        <!-- HEADER -->
+        <div class="school-header">
+            <div class="header-left">
+                <div class="dept-name">SỞ GIÁO DỤC VÀ ĐÀO TẠO</div>
+                <div class="school-name">TRƯỜNG THPT HỒNG NGỰ 3</div>
+                <div class="sys-title">Trang quản lý điểm thi và tổng hợp phúc khảo (Dành cho Giáo viên)</div>
+            </div>
+            <div class="header-right" @click="$refs.logoInput.click()" title="Nhấn vào logo để chọn ảnh logo trường">
+                <img x-show="!logoFailed" :src="logoSrc" @error="onLogoError()" alt="Logo Trường THPT Hồng Ngự 3">
+                <div x-show="logoFailed" x-cloak class="logo-placeholder">
+                    Nhấn chọn Logo
+                </div>
+                <input type="file" x-ref="logoInput" accept="image/*" @change="handleLogoUpload($event)" style="display: none;">
+            </div>
+        </div>
+
+        <!-- Thông báo -->
+        <div x-show="notice.show" x-cloak class="notice-bar">
+            <span x-text="notice.text"></span>
+        </div>
+
+        <!-- MỤC 1: HỖ TRỢ FILE EXCEL MẪU CHO GIÁO VIÊN -->
+        <div class="section-box">
+            <div class="section-title">
+                <span>1. Hỗ trợ file Excel mẫu nhập điểm cho Giáo viên</span>
+            </div>
+            <table class="info-table" style="margin-top: 0;">
+                <tr>
+                    <td class="label-col">File mẫu nhập điểm Khối 10, 11:</td>
+                    <td style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; border: none;">
+                        <span>Gồm 11 môn (Văn 1 cột điểm; 10 môn còn lại gồm TN, TL, Tổng)</span>
+                        <button type="button" class="btn" @click="downloadSampleKhoi1011()">Tải file mẫu Khối 10, 11 (.xlsx)</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="label-col">File mẫu nhập điểm Khối 12:</td>
+                    <td style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; border: none; border-top: 1px solid #000000;">
+                        <span>Gồm 11 môn theo mẫu điểm thi Khối 12</span>
+                        <button type="button" class="btn" @click="downloadSampleKhoi12()">Tải file mẫu Khối 12 (.xlsx)</button>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- MỤC 2: NHẬP NHIỀU FILE EXCEL & QUẢN LÝ THEO KHỐI 10, 11, 12 -->
+        <div class="section-box">
+            <div class="section-title">
+                <span>2. Nhập và quản lý nhiều file Excel điểm (Khối 10, 11, 12)</span>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="font-size: 13px; font-weight: bold;">Chọn khối cho file:</label>
+                <select x-model="selectedKhoi" class="select-box">
+                    <option value="auto">Tự động nhận diện (theo Lớp / tên file)</option>
+                    <option value="10">Khối 10</option>
+                    <option value="11">Khối 11</option>
+                    <option value="12">Khối 12</option>
+                </select>
+
+                <button type="button" class="btn" @click="addExcelFiles()">
+                    + Thêm file Excel điểm (chọn 1 hoặc nhiều file)
+                </button>
+            </div>
+
+            <div x-show="showFallbackInput" x-cloak style="margin-top: 10px;">
+                <input type="file" multiple accept=".xlsx, .xls, .csv" @change="handleStandardMultiUpload($event)">
+            </div>
+
+            <!-- Danh sách các file đã nạp -->
+            <div style="overflow-x: auto; margin-top: 12px;">
+                <table class="file-table" style="margin-top: 0;">
+                    <thead>
+                        <tr>
+                            <th style="width: 45px;">STT</th>
+                            <th style="text-align: left;">Tên file Excel đã nạp</th>
+                            <th style="width: 85px;">Khối</th>
+                            <th style="width: 95px;">Số học sinh</th>
+                            <th style="width: 115px;">Cập nhật lúc</th>
+                            <th style="width: 85px;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="(f, idx) in uploadedFiles" :key="f.id">
+                            <tr>
+                                <td style="text-align: center;" x-text="idx + 1"></td>
+                                <td style="text-align: left; font-weight: bold;" x-text="f.name"></td>
+                                <td style="text-align: center;" x-text="f.khoi === 'khac' ? 'Khác' : 'Khối ' + f.khoi"></td>
+                                <td style="text-align: center;" x-text="f.records.length"></td>
+                                <td style="text-align: center;" x-text="f.updatedAt"></td>
+                                <td style="text-align: center;">
+                                    <button type="button" class="btn btn-sm" @click="deleteFileById(f.id)">Xóa</button>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="uploadedFiles.length === 0">
+                            <td colspan="6" style="text-align: center; padding: 14px;">
+                                Chưa có file điểm nào được nạp lên hệ thống.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Thanh nút xóa theo Khối hoặc Xóa tất cả -->
+            <div class="delete-bar">
+                <span style="font-size: 13px; font-weight: bold; margin-right: 4px;">Xóa nhanh:</span>
+                <button type="button" class="btn btn-sm" @click="deleteByKhoi('10')">Xóa điểm Khối 10</button>
+                <button type="button" class="btn btn-sm" @click="deleteByKhoi('11')">Xóa điểm Khối 11</button>
+                <button type="button" class="btn btn-sm" @click="deleteByKhoi('12')">Xóa điểm Khối 12</button>
+                <button type="button" class="btn btn-sm" @click="deleteAllFiles()">Xóa tất cả (Học kỳ mới)</button>
+            </div>
+
+            <!-- Bảng thống kê tổng -->
+            <table class="info-table">
+                <tr>
+                    <td class="label-col">Trạng thái đồng bộ cho máy khác:</td>
+                    <td><strong x-text="syncStatusText"></strong></td>
+                </tr>
+                <tr>
+                    <td class="label-col">Tổng số thí sinh hiện có (3 khối):</td>
+                    <td>
+                        <strong x-text="records.length + ' học sinh'"></strong>
+                        <span x-show="uploadedFiles.length > 0" style="font-size: 12px; margin-left: 8px;">
+                            (Khối 10: <strong x-text="countByKhoi('10')"></strong> |
+                            Khối 11: <strong x-text="countByKhoi('11')"></strong> |
+                            Khối 12: <strong x-text="countByKhoi('12')"></strong>)
+                        </span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- MỤC 3: ĐƯỜNG DẪN TRA CỨU CỦA HỌC SINH -->
+        <div class="section-box">
+            <div class="section-title">
+                <span>3. Đường dẫn trang tra cứu điểm cho học sinh</span>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-sm" @click="forceSyncLink()">Đẩy dữ liệu & Tạo lại link</button>
+                    <button type="button" class="btn btn-sm" @click="downloadDataJson()">Tải file data.json (Dự phòng)</button>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <input type="text" class="input-text" style="flex: 1; min-width: 240px;" readonly :value="studentLookupUrl" @click="$el.select()">
+                <button type="button" class="btn" @click="copyStudentLink()" style="white-space: nowrap;">Sao chép link</button>
+                <a :href="studentLookupUrl" target="_blank" class="btn" style="white-space: nowrap;">Mở trang tra cứu</a>
+            </div>
+
+            <div x-show="syncWarning" x-cloak class="note-box">
+                <strong x-text="syncWarning"></strong>
+            </div>
+
+            <div x-show="isLocalFileProtocol" x-cloak class="note-box">
+                <strong>Lưu ý:</strong> Bạn đang mở từ ổ cứng (<code>file:///...</code>). Để học sinh mở được trên điện thoại, hãy đưa thư mục chứa <code>QUANLYDIEM.html</code>, <code>TRACUUDIEM.html</code>, <code>logo HN3.jpg</code> (và file <code>data.json</code> nếu muốn) lên <strong>app.netlify.com/drop</strong> hoặc <strong>GitHub Pages</strong>, sau đó mở <code>QUANLYDIEM.html</code> trên địa chỉ web đó để copy link.
+            </div>
+        </div>
+
+        <!-- MỤC 4: TỔNG HỢP ĐƠN PHÚC KHẢO -->
+        <div class="section-box" style="margin-bottom: 0;">
+            <div class="section-title">
+                <span>4. Bảng tổng hợp đơn phúc khảo điểm</span>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="btn" @click="refreshAppealsFromCloud()">Tải lại danh sách</button>
+                    <button type="button" class="btn" @click="resetAppealsData()">Làm mới (Xóa) phúc khảo</button>
+                    <button type="button" class="btn" @click="downloadAppealsExcel()">Tải file Excel phúc khảo (.xlsx)</button>
+                </div>
+            </div>
+
+            <table class="info-table" style="margin-top: 0;">
+                <tr>
+                    <td class="label-col">Chỉnh sửa số ngày phúc khảo:</td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <input type="number" min="0" max="365" x-model.number="appealDays"
+                                   class="input-text" style="width: 75px; text-align: center; font-weight: bold;">
+                            <span>ngày (nhập 0 để khóa ngay)</span>
+                            <button type="button" class="btn" style="padding: 5px 10px;" @click="saveAppealDays()">
+                                Lưu số ngày
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="label-col">Thời hạn khóa phúc khảo:</td>
+                    <td x-text="appealDays > 0 ? appealDeadlineFormatted : 'Đã khóa nhận đơn'"></td>
+                </tr>
+                <tr>
+                    <td class="label-col">Tình trạng nhận đơn phúc khảo:</td>
+                    <td>
+                        <strong x-text="isAppealExpired ? 'Đã khóa (Hết hạn ' + appealDays + ' ngày)' : 'Đang mở (' + appealRemainingText + ')'"></strong>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="label-col">Tổng số đơn phúc khảo (Mỗi thí sinh là 1 đơn):</td>
+                    <td><strong x-text="groupedAppeals.length + ' đơn'"></strong></td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function teacherAdminApp() {
+            const DAY_MS = 24 * 60 * 60 * 1000;
+            const LOGO_FILES = ['logo HN3.jpg', 'logo HN3.png', 'logo.jpg', 'logo.png', 'image_4429fe.jpg'];
+
+            const ALLOWED_SUBJECT_MAP = {
+                'van': 'VĂN', 'nguvan': 'VĂN', 'monvan': 'VĂN',
+                'su': 'SỬ', 'lichsu': 'SỬ', 'monsu': 'SỬ',
+                'dia': 'ĐỊA', 'diali': 'ĐỊA', 'dialy': 'ĐỊA', 'mondia': 'ĐỊA',
+                'anh': 'ANH', 'av': 'ANH', 'anhvan': 'ANH', 'tienganh': 'ANH', 'ngoaingu': 'ANH', 'nn': 'ANH',
+                'ktpl': 'KTPL', 'gdktpl': 'KTPL', 'gdcd': 'KTPL', 'kinhtephapluat': 'KTPL',
+                'toan': 'TOÁN', 'toanhoc': 'TOÁN', 'montoan': 'TOÁN',
+                'ly': 'LÝ', 'li': 'LÝ', 'vatly': 'LÝ', 'vatli': 'LÝ', 'monly': 'LÝ',
+                'hoa': 'HÓA', 'hoahoc': 'HÓA', 'monhoa': 'HÓA',
+                'sinh': 'SINH', 'sinhhoc': 'SINH', 'monsinh': 'SINH',
+                'tin': 'TIN', 'tinhoc': 'TIN', 'montin': 'TIN',
+                'cn': 'CÔNG NGHỆ', 'congnghe': 'CÔNG NGHỆ', 'moncongnghe': 'CÔNG NGHỆ', 'cnnn': 'CÔNG NGHỆ', 'cncn': 'CÔNG NGHỆ'
+            };
+
+            const DEFAULT_11_SUBJECTS = ['VĂN', 'SỬ', 'ĐỊA', 'ANH', 'KTPL', 'TOÁN', 'LÝ', 'HÓA', 'SINH', 'TIN', 'CÔNG NGHỆ'];
+
+            return {
+                subjects: [...DEFAULT_11_SUBJECTS],
+                uploadedFiles: [],
+                fileHandlesMap: {},
+                records: [],
+                appeals: [],
+                appealStartTime: Date.now(),
+                appealDays: 3,
+                selectedKhoi: 'auto',
+
+                logoSrc: LOGO_FILES[0],
+                logoDataUrl: '',
+                logoTryIdx: 1,
+                logoFailed: false,
+
+                watchInterval: null,
+                showFallbackInput: false,
+
+                cloudId: '',
+                cloudProvider: '', // 'jsonblob' | 'bytebin' | 'inline' | ''
+                inlineCompressed: '',
+                detectedStudentPage: 'TRACUUDIEM.html',
+                isLocalFileProtocol: window.location.protocol === 'file:',
+                syncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'inline' | 'error'
+                syncWarning: '',
+                notice: { show: false, text: '' },
+
+                get syncStatusText() {
+                    if (this.syncStatus === 'syncing') return 'Đang đẩy dữ liệu lên máy chủ...';
+                    if (this.syncStatus === 'synced') {
+                        return this.cloudProvider === 'jsonblob'
+                            ? 'Đã đồng bộ Cloud (Máy khác tra cứu & gửi phúc khảo được)'
+                            : 'Đã đồng bộ Cloud dự phòng (Máy khác tra cứu được)';
+                    }
+                    if (this.syncStatus === 'inline') return 'Đã đóng gói trực tiếp vào đường link (Máy khác tra cứu được)';
+                    if (this.syncStatus === 'error') return 'LỖI: Chưa đẩy được lên Cloud! Hãy bấm "Tải file data.json" đặt chung thư mục với TRACUUDIEM.html';
+                    return 'Chưa đồng bộ (Hãy nạp file Excel hoặc bấm "Đẩy dữ liệu & Tạo lại link")';
+                },
+
+                get studentLookupUrl() {
+                    let targetUrl = '';
+                    try {
+                        targetUrl = new URL(this.detectedStudentPage, window.location.href).href.split('#')[0].split('?')[0];
+                    } catch (e) {
+                        const currentUrl = window.location.href.split('#')[0].split('?')[0];
+                        const baseDir = currentUrl.substring(0, currentUrl.lastIndexOf('/') + 1);
+                        targetUrl = `${baseDir}${this.detectedStudentPage}`;
+                    }
+                    if (this.cloudProvider === 'bytebin' && this.cloudId) {
+                        return `${targetUrl}#k=b_${this.cloudId}`;
+                    }
+                    if (this.cloudProvider === 'jsonblob' && this.cloudId) {
+                        return `${targetUrl}#id=${this.cloudId}`;
+                    }
+                    if (this.cloudProvider === 'inline' && this.inlineCompressed) {
+                        return `${targetUrl}#d=${this.inlineCompressed}`;
+                    }
+                    return targetUrl;
+                },
+
+                get appealDurationMs() {
+                    const days = Math.max(0, Number(this.appealDays) || 0);
+                    return days * DAY_MS;
+                },
+
+                get isAppealExpired() {
+                    if (this.appealDurationMs <= 0) return true;
+                    return Date.now() > (this.appealStartTime + this.appealDurationMs);
+                },
+
+                get appealDeadlineFormatted() {
+                    const d = new Date((this.appealStartTime || Date.now()) + this.appealDurationMs);
+                    return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+                },
+
+                get appealRemainingText() {
+                    const diff = (this.appealStartTime + this.appealDurationMs) - Date.now();
+                    if (diff <= 0) return 'Hết hạn';
+                    const days = Math.floor(diff / DAY_MS);
+                    const hours = Math.floor((diff % DAY_MS) / (60 * 60 * 1000));
+                    const mins = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000));
+                    return `Còn ${days} ngày ${hours} giờ ${mins} phút`;
+                },
+
+                get groupedAppeals() {
+                    const map = new Map();
+                    this.appeals.forEach(a => {
+                        const sbdKey = String(a.sbd || '').trim().toUpperCase();
+                        if (!sbdKey) return;
+
+                        if (a.monMap && typeof a.monMap === 'object') {
+                            const summaryList = [];
+                            Object.keys(a.monMap).forEach(m => {
+                                if (a.monMap[m]) summaryList.push(`${m} (${a.monMap[m]})`);
+                            });
+                            map.set(sbdKey, {
+                                sbd: sbdKey,
+                                hoTen: a.hoTen || '',
+                                lop: a.lop || '',
+                                monMap: a.monMap,
+                                chiTietMon: a.chiTietMon || summaryList.join('; '),
+                                thoiGian: a.thoiGian || ''
+                            });
+                        } else if (a.mon) {
+                            if (!map.has(sbdKey)) {
+                                map.set(sbdKey, { sbd: sbdKey, hoTen: a.hoTen || '', lop: a.lop || '', monMap: {}, chiTietMon: '', thoiGian: a.thoiGian || '' });
+                            }
+                            const entry = map.get(sbdKey);
+                            const parts = [];
+                            if (a.tuLuan === 'X') parts.push('Tự luận');
+                            if (a.tracNghiem === 'X') parts.push('Trắc nghiệm');
+                            entry.monMap[a.mon] = parts.join(' + ');
+                            entry.thoiGian = a.thoiGian || entry.thoiGian;
+                            entry.chiTietMon = Object.keys(entry.monMap).map(m => `${m} (${entry.monMap[m]})`).join('; ');
+                        }
+                    });
+                    return Array.from(map.values());
+                },
+
+                countByKhoi(khoiStr) {
+                    return this.uploadedFiles
+                        .filter(f => f.khoi === khoiStr)
+                        .reduce((sum, f) => sum + (f.records ? f.records.length : 0), 0);
+                },
+
+                detectKhoi(fileName, records) {
+                    if (this.selectedKhoi !== 'auto') return this.selectedKhoi;
+                    for (let i = 0; i < Math.min(10, records.length); i++) {
+                        const lop = String(records[i].lop || '').trim();
+                        if (/^10\b|^10[a-zA-Z]/i.test(lop)) return '10';
+                        if (/^11\b|^11[a-zA-Z]/i.test(lop)) return '11';
+                        if (/^12\b|^12[a-zA-Z]/i.test(lop)) return '12';
+                    }
+                    const fname = String(fileName || '').toLowerCase();
+                    if (fname.includes('10')) return '10';
+                    if (fname.includes('11')) return '11';
+                    if (fname.includes('12')) return '12';
+                    return 'khac';
+                },
+
+                async detectStudentPageFile() {
+                    if (this.isLocalFileProtocol) {
+                        this.detectedStudentPage = 'TRACUUDIEM.html';
+                        return;
+                    }
+                    const currentCleanUrl = window.location.href.split('#')[0].split('?')[0];
+                    const candidates = ['TRACUUDIEM.html', 'tracuudiem.html', 'tracuu.html'];
+
+                    for (const name of candidates) {
+                        try {
+                            const testUrl = new URL(name, window.location.href).href.split('#')[0].split('?')[0];
+                            if (testUrl === currentCleanUrl) continue;
+
+                            const res = await fetch(testUrl, { cache: 'no-store' });
+                            if (res.ok) {
+                                const htmlText = await res.text();
+                                if (htmlText.includes('studentLookupApp') && !htmlText.includes('teacherAdminApp')) {
+                                    this.detectedStudentPage = name;
+                                    return;
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    this.detectedStudentPage = 'TRACUUDIEM.html';
+                },
+
+                onLogoError() {
+                    if (!this.logoDataUrl && this.logoTryIdx < LOGO_FILES.length) {
+                        this.logoSrc = LOGO_FILES[this.logoTryIdx++];
+                    } else {
+                        this.logoFailed = true;
+                    }
+                },
+
+                handleLogoUpload(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = new Image();
+                        img.onload = async () => {
+                            const canvas = document.createElement('canvas');
+                            const maxSize = 120;
+                            let w = img.width, h = img.height;
+                            if (w > h && w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+                            else if (h >= w && h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, w, h);
+                            ctx.drawImage(img, 0, 0, w, h);
+
+                            this.logoDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+                            this.logoSrc = this.logoDataUrl;
+                            this.logoFailed = false;
+                            localStorage.setItem('vn_synced_logo', this.logoDataUrl);
+                            this.notify('Đã lưu logo trên máy.');
+                        };
+                        img.src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                    event.target.value = '';
+                },
+
+                normalizeHeader(str) {
+                    return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+                },
+
+                getCanonicalSubject(name) {
+                    const norm = this.normalizeHeader(name);
+                    return ALLOWED_SUBJECT_MAP[norm] || null;
+                },
+
+                parseNum(val) {
+                    if (val === '' || val === null || val === undefined) return null;
+                    const s = String(val).trim().replace(',', '.');
+                    if (s === '' || isNaN(Number(s))) return null;
+                    return parseFloat(s);
+                },
+
+                async init() {
+                    await this.detectStudentPageFile();
+
+                    this.cloudId = localStorage.getItem('vn_synced_cloud_id') || '';
+                    this.cloudProvider = localStorage.getItem('vn_synced_cloud_provider') || '';
+
+                    const savedLogo = localStorage.getItem('vn_synced_logo');
+                    if (savedLogo) {
+                        this.logoDataUrl = savedLogo;
+                        this.logoSrc = savedLogo;
+                        this.logoFailed = false;
+                    }
+
+                    const savedFiles = localStorage.getItem('vn_synced_files_list');
+                    if (savedFiles) {
+                        try {
+                            const parsedFiles = JSON.parse(savedFiles);
+                            if (Array.isArray(parsedFiles)) this.uploadedFiles = parsedFiles;
+                        } catch (e) {}
+                    }
+
+                    const raw = localStorage.getItem('vn_synced_payload');
+                    if (raw) {
+                        try {
+                            const p = JSON.parse(raw);
+                            this.appealStartTime = p.t || Date.now();
+                            this.appealDays = (p.d !== undefined && p.d !== null) ? Number(p.d) : 3;
+                            this.appeals = p.a || [];
+                        } catch (e) {}
+                    }
+
+                    this.mergeAllRecords();
+
+                    if (this.cloudId && (this.cloudProvider === 'jsonblob' || this.cloudProvider === 'bytebin')) {
+                        this.syncStatus = 'synced';
+                        if (this.cloudProvider === 'jsonblob') {
+                            await this.refreshAppealsFromCloud();
+                        }
+                    }
+
+                    window.addEventListener('storage', () => {
+                        this.refreshAppealsFromCloud();
+                    });
+                },
+
+                mergeAllRecords() {
+                    const sbdMap = new Map();
+                    this.uploadedFiles.forEach(f => {
+                        (f.records || []).forEach(r => {
+                            sbdMap.set(String(r.sbd).trim().toUpperCase(), r);
+                        });
+                    });
+                    this.records = Array.from(sbdMap.values());
+                    this.subjects = [...DEFAULT_11_SUBJECTS];
+                },
+
+                async rebuildAndSync(skipRefreshAppeals = false) {
+                    this.mergeAllRecords();
+                    try {
+                        localStorage.setItem('vn_synced_files_list', JSON.stringify(this.uploadedFiles));
+                    } catch (e) {}
+                    await this.syncPayloadToCloud(this.buildCompactRows(this.records), skipRefreshAppeals);
+                },
+
+                async forceSyncLink() {
+                    if (this.records.length === 0) {
+                        this.notify('Vui lòng nạp ít nhất 1 file Excel điểm trước khi tạo link.');
+                        return;
+                    }
+                    await this.detectStudentPageFile();
+                    await this.rebuildAndSync();
+                },
+
+                // Tải file data.json để đặt chung thư mục với TRACUUDIEM.html (chạy 100% không cần server ngoài)
+                downloadDataJson() {
+                    if (this.records.length === 0) {
+                        this.notify('Chưa có dữ liệu điểm để xuất file data.json.');
+                        return;
+                    }
+                    const payload = {
+                        s: this.subjects,
+                        t: this.appealStartTime,
+                        d: Number(this.appealDays) || 0,
+                        a: this.appeals,
+                        r: this.buildCompactRows(this.records)
+                    };
+                    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'data.json';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    this.notify('Đã tải file data.json! Đặt file này chung thư mục với TRACUUDIEM.html khi đưa lên web.');
+                },
+
+                async addExcelFiles() {
+                    if ('showOpenFilePicker' in window) {
+                        try {
+                            const handles = await window.showOpenFilePicker({
+                                types: [{
+                                    description: 'File Excel',
+                                    accept: {
+                                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+                                        'application/vnd.ms-excel': ['.xls'],
+                                        'text/csv': ['.csv']
+                                    }
+                                }],
+                                multiple: true
+                            });
+
+                            let addedCount = 0;
+                            for (const handle of handles) {
+                                const file = await handle.getFile();
+                                const buffer = await file.arrayBuffer();
+                                const wb = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+                                const parsed = this.parseWorkbook(wb);
+
+                                if (parsed && parsed.records.length > 0) {
+                                    const khoi = this.detectKhoi(file.name, parsed.records);
+                                    const existingIdx = this.uploadedFiles.findIndex(f => f.name === file.name && f.khoi === khoi);
+                                    const fileId = existingIdx !== -1 ? this.uploadedFiles[existingIdx].id : ('f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+
+                                    const fileEntry = {
+                                        id: fileId,
+                                        name: file.name,
+                                        khoi: khoi,
+                                        records: parsed.records,
+                                        updatedAt: new Date().toLocaleTimeString('vi-VN'),
+                                        lastModified: file.lastModified
+                                    };
+
+                                    if (existingIdx !== -1) this.uploadedFiles[existingIdx] = fileEntry;
+                                    else this.uploadedFiles.push(fileEntry);
+                                    this.fileHandlesMap[fileId] = handle;
+                                    addedCount++;
+                                }
+                            }
+
+                            if (addedCount > 0) {
+                                this.appealStartTime = Date.now();
+                                await this.rebuildAndSync();
+                                this.startLiveWatcher();
+                                this.notify(`Đã nạp thành công ${addedCount} file điểm (${this.records.length} học sinh).`);
+                            } else {
+                                this.notify('Không tìm thấy dữ liệu học sinh hợp lệ trong file đã chọn.');
+                            }
+                        } catch (err) {
+                            if (err.name !== 'AbortError') {
+                                this.showFallbackInput = true;
+                            }
+                        }
+                    } else {
+                        this.showFallbackInput = true;
+                    }
+                },
+
+                startLiveWatcher() {
+                    if (this.watchInterval) clearInterval(this.watchInterval);
+                    this.watchInterval = setInterval(async () => {
+                        let anyChanged = false;
+                        for (const f of this.uploadedFiles) {
+                            const handle = this.fileHandlesMap[f.id];
+                            if (!handle) continue;
+                            try {
+                                const file = await handle.getFile();
+                                if (file.lastModified > (f.lastModified || 0)) {
+                                    const buffer = await file.arrayBuffer();
+                                    const wb = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+                                    const parsed = this.parseWorkbook(wb);
+                                    if (parsed && parsed.records.length > 0) {
+                                        f.records = parsed.records;
+                                        f.lastModified = file.lastModified;
+                                        f.updatedAt = new Date().toLocaleTimeString('vi-VN');
+                                        anyChanged = true;
+                                    }
+                                }
+                            } catch (e) {}
+                        }
+                        if (anyChanged) {
+                            await this.rebuildAndSync();
+                            this.notify('Đã tự động cập nhật điểm mới từ file Excel vừa lưu.');
+                        }
+                    }, 2500);
+                },
+
+                async handleStandardMultiUpload(event) {
+                    const files = Array.from(event.target.files || []);
+                    if (!files.length) return;
+                    let addedCount = 0;
+
+                    for (const file of files) {
+                        const buffer = await file.arrayBuffer();
+                        const wb = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+                        const parsed = this.parseWorkbook(wb);
+                        if (parsed && parsed.records.length > 0) {
+                            const khoi = this.detectKhoi(file.name, parsed.records);
+                            const existingIdx = this.uploadedFiles.findIndex(f => f.name === file.name && f.khoi === khoi);
+                            const fileEntry = {
+                                id: existingIdx !== -1 ? this.uploadedFiles[existingIdx].id : ('f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                                name: file.name,
+                                khoi: khoi,
+                                records: parsed.records,
+                                updatedAt: new Date().toLocaleTimeString('vi-VN'),
+                                lastModified: file.lastModified
+                            };
+                            if (existingIdx !== -1) this.uploadedFiles[existingIdx] = fileEntry;
+                            else this.uploadedFiles.push(fileEntry);
+                            addedCount++;
+                        }
+                    }
+
+                    if (addedCount > 0) {
+                        this.appealStartTime = Date.now();
+                        await this.rebuildAndSync();
+                        this.notify(`Đã nạp thành công ${addedCount} file điểm (${this.records.length} học sinh).`);
+                    }
+                    event.target.value = '';
+                },
+
+                async deleteFileById(id) {
+                    const target = this.uploadedFiles.find(f => f.id === id);
+                    if (!target) return;
+                    if (!confirm(`Xóa file "${target.name}" khỏi hệ thống?`)) return;
+
+                    this.uploadedFiles = this.uploadedFiles.filter(f => f.id !== id);
+                    delete this.fileHandlesMap[id];
+                    await this.rebuildAndSync();
+                    this.notify(`Đã xóa file "${target.name}".`);
+                },
+
+                async deleteByKhoi(khoiStr) {
+                    const hasFiles = this.uploadedFiles.some(f => f.khoi === khoiStr);
+                    if (!hasFiles) {
+                        this.notify(`Hiện không có file điểm nào thuộc Khối ${khoiStr}.`);
+                        return;
+                    }
+                    if (!confirm(`Bạn có chắc muốn xóa toàn bộ file điểm của Khối ${khoiStr} để nạp lại file khác không?`)) return;
+
+                    this.uploadedFiles.forEach(f => {
+                        if (f.khoi === khoiStr) delete this.fileHandlesMap[f.id];
+                    });
+                    this.uploadedFiles = this.uploadedFiles.filter(f => f.khoi !== khoiStr);
+                    await this.rebuildAndSync();
+                    this.notify(`Đã xóa toàn bộ file điểm của Khối ${khoiStr}.`);
+                },
+
+                async deleteAllFiles() {
+                    if (this.uploadedFiles.length === 0) {
+                        this.notify('Danh sách file điểm hiện đang trống.');
+                        return;
+                    }
+                    if (!confirm('Bạn có chắc muốn XÓA TẤT CẢ các file điểm của cả 3 khối (chuẩn bị cho học kỳ mới) không?')) return;
+
+                    this.uploadedFiles = [];
+                    this.fileHandlesMap = {};
+                    await this.rebuildAndSync();
+                    this.notify('Đã xóa toàn bộ dữ liệu điểm của cả 3 khối.');
+                },
+
+                async saveAppealDays() {
+                    let days = parseInt(this.appealDays, 10);
+                    if (isNaN(days) || days < 0) days = 0;
+                    this.appealDays = days;
+                    await this.rebuildAndSync();
+                    this.notify(days === 0
+                        ? 'Đã khóa chức năng phúc khảo trên trang tra cứu.'
+                        : `Đã cập nhật thời hạn phúc khảo thành ${days} ngày.`
+                    );
+                },
+
+                async resetAppealsData() {
+                    if (!confirm('Bạn có chắc muốn làm mới (xóa sạch toàn bộ) danh sách đơn phúc khảo hiện tại không?')) return;
+                    this.appeals = [];
+                    this.appealStartTime = Date.now();
+                    await this.rebuildAndSync(true);
+                    this.notify('Đã làm mới (xóa sạch) file phúc khảo thành công.');
+                },
+
+                notify(text) {
+                    this.notice = { show: true, text };
+                    setTimeout(() => { this.notice.show = false; }, 4500);
+                },
+
+                buildCompactRows(recs) {
+                    return recs.map(r => [
+                        r.sbd,
+                        r.hoTen,
+                        r.ngaySinh || '',
+                        r.lop || '',
+                        this.subjects.map(sub => {
+                            const sc = r.scores ? r.scores[sub] : null;
+                            if (!sc) return null;
+                            if (typeof sc === 'object') {
+                                return [this.parseNum(sc.tn), this.parseNum(sc.tl), this.parseNum(sc.tong)];
+                            }
+                            return [null, null, this.parseNum(sc)];
+                        })
+                    ]);
+                },
+
+                async syncPayloadToCloud(compactRows, skipRefreshAppeals = false) {
+                    this.syncStatus = 'syncing';
+                    this.syncWarning = '';
+
+                    if (this.cloudId && this.cloudProvider === 'jsonblob' && !skipRefreshAppeals) {
+                        await this.refreshAppealsFromCloud();
+                    }
+
+                    // Không nhồi ảnh base64 vào payload để dữ liệu siêu nhẹ, tránh bị máy chủ từ chối
+                    const payload = {
+                        s: this.subjects,
+                        t: this.appealStartTime,
+                        d: Number(this.appealDays) || 0,
+                        a: this.appeals,
+                        r: compactRows
+                    };
+
+                    try {
+                        localStorage.setItem('vn_synced_payload', JSON.stringify(payload));
+                    } catch (e) {}
+
+                    const jsonBody = JSON.stringify(payload);
+
+                    // 1. Ưu tiên JSONBlob (Hỗ trợ cập nhật trực tiếp cùng 1 link và nhận phúc khảo)
+                    try {
+                        if (this.cloudId && this.cloudProvider === 'jsonblob') {
+                            const putRes = await fetch(`https://jsonblob.com/api/jsonBlob/${encodeURIComponent(this.cloudId)}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                                body: jsonBody
+                            });
+                            if (putRes.ok) {
+                                this.syncStatus = 'synced';
+                                return;
+                            }
+                        }
+
+                        const postRes = await fetch('https://jsonblob.com/api/jsonBlob', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                            body: jsonBody
+                        });
+                        if (postRes.ok) {
+                            const loc = postRes.headers.get('location') || '';
+                            const newId = postRes.headers.get('x-jsonblob') || (loc ? loc.split('/').pop() : '');
+                            if (newId) {
+                                this.cloudId = newId;
+                                this.cloudProvider = 'jsonblob';
+                                localStorage.setItem('vn_synced_cloud_id', newId);
+                                localStorage.setItem('vn_synced_cloud_provider', 'jsonblob');
+                                this.syncStatus = 'synced';
+                                return;
+                            }
+                        }
+                    } catch (e) {
+                        console.warn('JSONBlob không khả dụng:', e);
+                    }
+
+                    // 2. Máy chủ dự phòng: Bytebin (rất ổn định, hỗ trợ dữ liệu lớn tới vài MB)
+                    try {
+                        const bbRes = await fetch('https://bytebin.lucko.me/post', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: jsonBody
+                        });
+                        if (bbRes.ok) {
+                            const data = await bbRes.json();
+                            if (data && data.key) {
+                                this.cloudId = data.key;
+                                this.cloudProvider = 'bytebin';
+                                localStorage.setItem('vn_synced_cloud_id', data.key);
+                                localStorage.setItem('vn_synced_cloud_provider', 'bytebin');
+                                this.syncStatus = 'synced';
+                                return;
+                            }
+                        }
+                    } catch (e2) {
+                        console.warn('Bytebin không khả dụng:', e2);
+                    }
+
+                    // 3. Dự phòng cuối: Nén trực tiếp dữ liệu vào link (#d=...) nếu quy mô nhỏ (< 15KB)
+                    try {
+                        if (typeof LZString !== 'undefined') {
+                            const compressed = LZString.compressToEncodedURIComponent(jsonBody);
+                            if (compressed && compressed.length < 15000) {
+                                this.inlineCompressed = compressed;
+                                this.cloudProvider = 'inline';
+                                this.cloudId = '';
+                                this.syncStatus = 'inline';
+                                this.syncWarning = 'Máy chủ đám mây đang bận nên hệ thống đã nén trực tiếp bảng điểm vào đường link. Máy khác mở link này vẫn tra cứu bình thường.';
+                                return;
+                            }
+                        }
+                    } catch (e3) {}
+
+                    // 4. Nếu mạng chặn toàn bộ API ngoài và dữ liệu quá lớn
+                    this.cloudId = '';
+                    this.cloudProvider = '';
+                    this.syncStatus = 'error';
+                    this.syncWarning = 'Không thể kết nối máy chủ đám mây để đồng bộ sang máy khác. Hãy bấm nút "Tải file data.json (Dự phòng)" ở trên rồi đặt file data.json đó vào cùng thư mục với TRACUUDIEM.html khi đưa lên Netlify / GitHub Pages.';
+                },
+
+                async refreshAppealsFromCloud() {
+                    try {
+                        if (this.cloudId && this.cloudProvider === 'jsonblob') {
+                            const res = await fetch(`https://jsonblob.com/api/jsonBlob/${encodeURIComponent(this.cloudId)}?t=${Date.now()}`, {
+                                headers: { 'Accept': 'application/json' },
+                                cache: 'no-store'
+                            });
+                            if (res.ok) {
+                                const data = await res.json();
+                                if (Array.isArray(data.a)) {
+                                    this.appeals = data.a;
+                                }
+                                return;
+                            }
+                        }
+                        const raw = localStorage.getItem('vn_synced_payload');
+                        if (raw) {
+                            const p = JSON.parse(raw);
+                            if (Array.isArray(p.a)) this.appeals = p.a;
+                        }
+                    } catch (e) {}
+                },
+
+                async downloadAppealsExcel() {
+                    await this.refreshAppealsFromCloud();
+                    const list = this.groupedAppeals;
+                    if (!list.length) {
+                        this.notify('Chưa có học sinh nào đăng ký phúc khảo.');
+                        return;
+                    }
+
+                    const header = [
+                        'STT',
+                        'Số báo danh',
+                        'Họ và tên',
+                        'Lớp',
+                        ...this.subjects,
+                        'Tổng hợp môn phúc khảo',
+                        'Thời gian nộp đơn'
+                    ];
+
+                    const rows = list.map((item, i) => [
+                        i + 1,
+                        item.sbd,
+                        item.hoTen,
+                        item.lop,
+                        ...this.subjects.map(sub => (item.monMap && item.monMap[sub]) ? item.monMap[sub] : ''),
+                        item.chiTietMon,
+                        item.thoiGian
+                    ]);
+
+                    const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, 'BangPhucKhao');
+                    XLSX.writeFile(wb, 'Bang_Tong_Hop_Don_Phuc_Khao_THPT_Hong_Ngu_3.xlsx');
+                },
+
+                copyStudentLink() {
+                    if (this.syncStatus === 'error' || (!this.cloudId && this.cloudProvider !== 'inline')) {
+                        this.notify('Cảnh báo: Đường link chưa có mã dữ liệu Cloud! Hãy bấm "Đẩy dữ liệu & Tạo lại link" hoặc dùng file data.json.');
+                    } else {
+                        this.notify('Đã sao chép đường dẫn trang tra cứu của học sinh.');
+                    }
+                    navigator.clipboard.writeText(this.studentLookupUrl);
+                },
+
+                parseWorkbook(workbook) {
+                    const isSubColType = (txt) => {
+                        const n = this.normalizeHeader(txt);
+                        if (['tn', 'tracnghiem', 'diemtn'].includes(n)) return 'tn';
+                        if (['tl', 'tuluan', 'diemtl'].includes(n)) return 'tl';
+                        if (['tong', 'tongdiem', 't', 'diem'].includes(n)) return 'tong';
+                        return null;
+                    };
+
+                    const looksLikeGivenNameCol = (aoa, colIdx, startRow) => {
+                        let checked = 0, textHits = 0;
+                        for (let r = startRow; r < Math.min(aoa.length, startRow + 15); r++) {
+                            const row = aoa[r];
+                            if (!Array.isArray(row)) continue;
+                            const val = row[colIdx];
+                            if (val === '' || val === null || val === undefined) continue;
+                            if (val instanceof Date) return false;
+                            const str = String(val).trim();
+                            if (!str) continue;
+                            checked++;
+                            const norm = this.normalizeHeader(str);
+                            if (!isNaN(Number(str.replace(',', '.')))) return false;
+                            if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(str)) return false;
+                            if (['nam', 'nu', 'x'].includes(norm)) return false;
+                            if (/^(10|11|12)[a-zA-Z]/.test(str)) return false;
+                            if (/[a-zA-ZÀ-ỹ]/.test(str)) textHits++;
+                        }
+                        return checked > 0 && textHits === checked;
+                    };
+
+                    for (const sheetName of workbook.SheetNames) {
+                        const sheet = workbook.Sheets[sheetName];
+                        const merges = sheet['!merges'] || [];
+                        const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+                        let headerRowIdx = -1, sbdColIdx = -1, fullNameColIdx = -1, hoColIdx = -1, tenColIdx = -1;
+
+                        for (let r = 0; r < Math.min(30, aoa.length); r++) {
+                            const row = aoa[r];
+                            if (!Array.isArray(row)) continue;
+                            let fSbd = -1, fFull = -1, fHo = -1, fTen = -1;
+
+                            for (let c = 0; c < row.length; c++) {
+                                const norm = this.normalizeHeader(row[c]);
+                                if (['sbd', 'sobaodanh', 'mahs', 'masv'].includes(norm)) fSbd = c;
+                                if (['hovaten', 'hoten', 'hovatenthisinh', 'hovatenhocsinh', 'hovatenhs'].includes(norm)) fFull = c;
+                                if (['ho', 'hodem', 'holot', 'hovadem', 'hovatendem'].includes(norm)) fHo = c;
+                                if (['ten', 'tenhs', 'tenhocsinh', 'tenthisinh'].includes(norm)) fTen = c;
+                            }
+
+                            if (fSbd !== -1 && (fFull !== -1 || fHo !== -1 || fTen !== -1)) {
+                                headerRowIdx = r;
+                                sbdColIdx = fSbd;
+                                fullNameColIdx = fFull;
+                                hoColIdx = fHo;
+                                tenColIdx = fTen;
+                                break;
+                            }
+                        }
+                        if (headerRowIdx === -1) continue;
+
+                        const headerRow = aoa[headerRowIdx];
+                        const nextRow = aoa[headerRowIdx + 1] || [];
+
+                        const nameColSet = new Set();
+                        if (fullNameColIdx !== -1) nameColSet.add(fullNameColIdx);
+                        if (hoColIdx !== -1) nameColSet.add(hoColIdx);
+                        if (tenColIdx !== -1) nameColSet.add(tenColIdx);
+
+                        const anchorNameCol = fullNameColIdx !== -1 ? fullNameColIdx : hoColIdx;
+                        if (anchorNameCol !== -1) {
+                            for (const m of merges) {
+                                if (m.s.r <= headerRowIdx && m.e.r >= headerRowIdx && m.s.c <= anchorNameCol && m.e.c >= anchorNameCol) {
+                                    for (let mc = m.s.c; mc <= m.e.c; mc++) nameColSet.add(mc);
+                                }
+                            }
+                        }
+
+                        for (let c = 0; c < nextRow.length; c++) {
+                            const normSub = this.normalizeHeader(nextRow[c]);
+                            if (['ho', 'hodem', 'holot', 'hovadem', 'hovatendem', 'ten', 'tenhs', 'tenhocsinh', 'tenthisinh'].includes(normSub)) {
+                                nameColSet.add(c);
+                            }
+                        }
+
+                        let subTypeCount = 0;
+                        for (let c = 0; c < nextRow.length; c++) {
+                            if (isSubColType(nextRow[c])) subTypeCount++;
+                        }
+                        const hasTwoRowHeader = subTypeCount >= 2;
+                        const dataStartRow = hasTwoRowHeader ? headerRowIdx + 2 : headerRowIdx + 1;
+
+                        if (nameColSet.size === 1 && anchorNameCol !== -1) {
+                            const nextCol = anchorNameCol + 1;
+                            const nextTopHeader = String(headerRow[nextCol] || '').trim();
+                            const nextSubHeader = String(nextRow[nextCol] || '').trim();
+                            if (!nextTopHeader && (!nextSubHeader || ['ten', 'tenhs'].includes(this.normalizeHeader(nextSubHeader)))) {
+                                if (looksLikeGivenNameCol(aoa, nextCol, dataStartRow)) {
+                                    nameColSet.add(nextCol);
+                                }
+                            }
+                        }
+
+                        const nameColIndices = Array.from(nameColSet).sort((a, b) => a - b);
+
+                        let dobColIdx = -1, classColIdx = -1;
+                        const subjectDefs = [];
+                        const maxCols = Math.max(headerRow.length, nextRow.length);
+
+                        let currentSub = null;
+
+                        for (let c = 0; c < maxCols; c++) {
+                            if (c === sbdColIdx || nameColSet.has(c)) {
+                                currentSub = null;
+                                continue;
+                            }
+
+                            const rawTop = String(headerRow[c] || '').trim();
+                            const normTop = this.normalizeHeader(rawTop);
+
+                            if (['ngaysinh', 'namsinh'].includes(normTop)) {
+                                dobColIdx = c;
+                                currentSub = null;
+                                continue;
+                            }
+                            if (['lop', 'tenlop'].includes(normTop)) {
+                                classColIdx = c;
+                                currentSub = null;
+                                continue;
+                            }
+
+                            const canonical = rawTop ? this.getCanonicalSubject(rawTop) : null;
+
+                            if (hasTwoRowHeader) {
+                                const subType = isSubColType(nextRow[c]);
+
+                                if (canonical) {
+                                    currentSub = { name: canonical, tnIdx: -1, tlIdx: -1, tongIdx: -1 };
+                                    subjectDefs.push(currentSub);
+                                    if (subType === 'tn') currentSub.tnIdx = c;
+                                    else if (subType === 'tl') currentSub.tlIdx = c;
+                                    else currentSub.tongIdx = c;
+                                } else if (rawTop && !canonical) {
+                                    currentSub = null;
+                                } else if (!rawTop && currentSub && subType) {
+                                    if (subType === 'tn') currentSub.tnIdx = c;
+                                    else if (subType === 'tl') currentSub.tlIdx = c;
+                                    else if (subType === 'tong') currentSub.tongIdx = c;
+                                }
+                            } else {
+                                if (canonical) {
+                                    subjectDefs.push({ name: canonical, tnIdx: -1, tlIdx: -1, tongIdx: c });
+                                }
+                            }
+                        }
+
+                        const imported = [];
+                        for (let r = dataStartRow; r < aoa.length; r++) {
+                            const row = aoa[r];
+                            if (!Array.isArray(row)) continue;
+
+                            const rawSbd = String(row[sbdColIdx] ?? '').trim().toUpperCase();
+                            const rawName = nameColIndices
+                                .map(cIdx => String(row[cIdx] ?? '').trim())
+                                .filter(Boolean)
+                                .join(' ')
+                                .replace(/\s+/g, ' ')
+                                .trim();
+
+                            if (!rawSbd || !rawName || this.normalizeHeader(rawSbd) === 'sbd') continue;
+
+                            let ngaySinh = '';
+                            if (dobColIdx !== -1 && row[dobColIdx]) {
+                                const d = row[dobColIdx];
+                                ngaySinh = (d instanceof Date && !isNaN(d))
+                                    ? `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+                                    : String(d).trim();
+                            }
+
+                            const scores = {};
+                            subjectDefs.forEach(sd => {
+                                const tn = sd.tnIdx !== -1 ? this.parseNum(row[sd.tnIdx]) : null;
+                                const tl = sd.tlIdx !== -1 ? this.parseNum(row[sd.tlIdx]) : null;
+                                let tong = sd.tongIdx !== -1 ? this.parseNum(row[sd.tongIdx]) : null;
+
+                                if (tong === null && (tn !== null || tl !== null)) {
+                                    tong = Math.round(((tn || 0) + (tl || 0)) * 100) / 100;
+                                }
+
+                                if (tn !== null || tl !== null || tong !== null) {
+                                    scores[sd.name] = { tn, tl, tong };
+                                }
+                            });
+
+                            imported.push({
+                                sbd: rawSbd,
+                                hoTen: rawName,
+                                ngaySinh,
+                                lop: classColIdx !== -1 ? String(row[classColIdx] ?? '').trim() : '',
+                                scores
+                            });
+                        }
+                        return { subjects: subjectDefs.map(s => s.name), records: imported };
+                    }
+                    return null;
+                },
+
+                downloadSampleKhoi1011() {
+                    const row1 = ['STT', 'SBD', 'Họ và tên', 'Ngày sinh', 'Lớp', 'VĂN'];
+                    const row2 = ['', '', '', '', '', ''];
+                    const merges = [
+                        { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
+                        { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },
+                        { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } },
+                        { s: { r: 0, c: 3 }, e: { r: 1, c: 3 } },
+                        { s: { r: 0, c: 4 }, e: { r: 1, c: 4 } },
+                        { s: { r: 0, c: 5 }, e: { r: 1, c: 5 } }
+                    ];
+
+                    const otherSubs = ['SỬ', 'ĐỊA', 'ANH', 'KTPL', 'TOÁN', 'LÝ', 'HÓA', 'SINH', 'TIN', 'CÔNG NGHỆ'];
+                    let col = 6;
+                    otherSubs.forEach(sub => {
+                        row1.push(sub, '', '');
+                        row2.push('TN', 'TL', 'Tổng');
+                        merges.push({ s: { r: 0, c: col }, e: { r: 0, c: col + 2 } });
+                        col += 3;
+                    });
+
+                    const sample1 = [1, '430001', 'Võ Thị Mỹ Duyên', '15/04/2011', '10A1', 7.5, 5.75, 3, 8.75, '', '', '', 4.5, 2, 6.5, '', '', '', 4.5, 2.5, 7, 4.25, 1, 5.25, 5.5, 2.25, 7.75, 5.5, 2.75, 8.25, '', '', '', '', '', ''];
+                    const sample2 = [2, '430002', 'Nguyễn Minh Khôi', '20/08/2010', '11A1', 8.0, '', '', '', 6, 2.5, 8.5, 5, 2, 7, 6.5, 2, 8.5, 5, 3, 8, '', '', '', '', '', '', '', '', '', 6, 2, 8, '', '', ''];
+
+                    const ws = XLSX.utils.aoa_to_sheet([row1, row2, sample1, sample2]);
+                    ws['!merges'] = merges;
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, 'Khoi_10_11');
+                    XLSX.writeFile(wb, 'Mau_File_Nhap_Diem_Khoi_10_11.xlsx');
+                },
+
+                downloadSampleKhoi12() {
+                    const header = ['STT', 'SBD', 'Họ và tên', 'Ngày sinh', 'Lớp', ...DEFAULT_11_SUBJECTS];
+                    const sample1 = [1, '432001', 'Lý Ngọc Minh An', '02/09/2009', '12A1', 8.5, 7.8, '', 6.5, '', 7.3, 8.1, 7.0, 6.8, 7.4, ''];
+                    const sample2 = [2, '432002', 'Trần Hoàng Gia Bảo', '18/11/2009', '12A2', 8.0, 8.5, 8.75, 7.2, 9.0, 7.8, '', '', '', '', ''];
+
+                    const ws = XLSX.utils.aoa_to_sheet([header, sample1, sample2]);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, 'Khoi_12');
+                    XLSX.writeFile(wb, 'Mau_File_Nhap_Diem_Khoi_12.xlsx');
+                }
+            };
+        }
+    </script>
+</body>
+</html>
